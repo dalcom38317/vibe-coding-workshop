@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>바이브 코딩 공방 — 나만의 MBTI 진로 앱 만들기</title>
+<style>
+  /* 공책(Notebook) 디자인 시스템 — 그림자·그라데이션·애니메이션 없음, 여백과 선으로만 구획 */
+  :root {
+    --paper: #FBFAF5;
+    --rule-line: #DFE4EA;
+    --ink: #1F2933;
+    --pen-blue: #2B5FA8;
+    --sticky: #FFF3C4;
+    --alert: #B7472A;
+    --done: #2F7A4F;
+    --muted: #6B7684;
+    --surface: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 40px 24px 96px; }
+
+  header.page { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .kicker { font-size: 16px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+  h1 {
+    font-size: 28px; line-height: 1.3; margin: 0 0 12px; font-weight: 700; color: var(--ink);
+    padding-bottom: 12px; border-bottom: 1px solid var(--rule-line);
+  }
+  .sub { color: var(--ink); font-size: 18px; line-height: 1.8; margin: 0; }
+
+  /* step rail */
+  .steps {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 24px 0 32px;
+    padding-bottom: 16px; border-bottom: 1px solid var(--rule-line);
+  }
+  .step { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--muted); }
+  .step .num {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    border: 1px solid var(--rule-line); color: var(--muted); font-size: 13px; font-weight: 700;
+    flex: none; background: var(--surface);
+  }
+  .step.active { color: var(--pen-blue); font-weight: 700; }
+  .step.active .num { border-color: var(--pen-blue); color: var(--pen-blue); }
+  .step.done { color: var(--ink); }
+  .step.done .num { background: var(--done); border-color: var(--done); color: #fff; }
+
+  section.panel {
+    background: var(--surface); border: 1px solid var(--rule-line); border-radius: 8px;
+    padding: 24px; margin-bottom: 32px;
+  }
+  section.panel[hidden] { display: none; }
+  .panel h2 {
+    font-size: 22px; margin: 0 0 10px; font-weight: 700; color: var(--ink);
+    padding-bottom: 10px; border-bottom: 1px solid var(--rule-line);
+  }
+  .panel .hint { color: var(--muted); font-size: 16px; margin: 0 0 18px; line-height: 1.6; }
+
+  /* quiz */
+  .quiz-progress { display: inline-block; font-size: 16px; font-weight: 700; color: var(--pen-blue); margin-bottom: 16px; }
+  .quiz-card { border: 1px solid var(--rule-line); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+  .quiz-card:last-child { margin-bottom: 0; }
+  .quiz-card.correct { border-color: var(--done); border-width: 2px; background: color-mix(in srgb, var(--done) 5%, var(--surface)); }
+  .quiz-tag { display: block; font-size: 16px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .quiz-card.correct .quiz-tag { color: var(--done); }
+  .quiz-question { margin: 0 0 12px; font-weight: 400; font-size: 18px; line-height: 1.6; color: var(--ink); }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-opt {
+    text-align: left; cursor: pointer; border: 1px solid var(--rule-line); background: var(--surface);
+    color: var(--ink); font-family: inherit; font-size: 16px; padding: 10px 14px; border-radius: 6px;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--pen-blue); }
+  .quiz-opt:focus-visible { outline: 2px solid var(--pen-blue); outline-offset: 2px; }
+  .quiz-opt:disabled { opacity: .55; cursor: default; }
+  .quiz-opt.is-correct { background: var(--done); border-color: var(--done); color: #fff; font-weight: 700; }
+  .quiz-opt.is-wrong { border-color: var(--alert); border-width: 2px; background: color-mix(in srgb, var(--alert) 8%, var(--surface)); }
+  .quiz-opt.hint { border-color: var(--pen-blue); border-width: 2px; }
+  .quiz-done-banner {
+    font-weight: 400; font-size: 16px; color: var(--ink); line-height: 1.7;
+    background: var(--sticky); border-left: 4px solid var(--done); border-radius: 6px; padding: 14px 16px; margin-top: 4px;
+  }
+
+  /* prompt copy-paste stages */
+  .prompt-stage { border: 1px solid var(--rule-line); border-radius: 8px; padding: 18px 20px; margin-bottom: 16px; }
+  .prompt-stage:last-child { margin-bottom: 0; }
+  .prompt-stage .stage-title { font-weight: 700; font-size: 18px; margin-bottom: 6px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .stage-done-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--done); }
+  .prompt-stage .stage-instruction { font-size: 16px; color: var(--muted); margin: 0 0 12px; line-height: 1.6; }
+  pre.prompt-text {
+    font-family: 'D2Coding', 'SFMono-Regular', Consolas, ui-monospace, monospace;
+    font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word;
+    background: var(--paper); border: 1px solid var(--rule-line); border-radius: 6px; padding: 14px; margin: 0 0 12px;
+    color: var(--ink); max-height: 320px; overflow-y: auto;
+  }
+  .stage-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .copy-btn {
+    border: none; border-radius: 6px; padding: 12px 18px; width: auto;
+    background: var(--pen-blue); color: #fff; font-family: inherit;
+    font-weight: 700; font-size: 16px; cursor: pointer;
+  }
+  .copy-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--pen-blue) 85%, black); }
+  .copy-btn:focus-visible { outline: 2px solid var(--pen-blue); outline-offset: 2px; }
+  .copy-btn.copied { background: var(--done); }
+  .copy-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .secondary-btn { background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--rule-line); }
+
+  /* 학생 입력 폼 (Canva 결과 입력) */
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-bottom: 6px; }
+  @media (max-width: 560px) { .field-grid { grid-template-columns: 1fr; } }
+  .field-row label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 6px; color: var(--ink); }
+  .field-row input {
+    width: 100%; border: 1px solid var(--rule-line); border-radius: 6px; padding: 9px 12px;
+    font-family: inherit; font-size: 16px; color: var(--ink); background: var(--surface);
+  }
+  .field-row input:focus-visible { outline: 2px solid var(--pen-blue); outline-offset: 1px; }
+  .preview-label { font-weight: 700; font-size: 15px; margin: 16px 0 8px; color: var(--muted); }
+  .form-note { font-size: 14px; color: var(--muted); margin: -4px 0 16px; line-height: 1.6; }
+
+  /* LEVEL 선택 항목 (디자인 바꾸기 / 기능 추가) */
+  .level-progress { font-weight: 700; color: var(--pen-blue); font-size: 15px; margin: 0 0 14px; }
+  .level-progress.ready { color: var(--done); }
+  .item-row {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+    border: 1px solid var(--rule-line); border-radius: 6px; margin-bottom: 10px;
+  }
+  .item-row.checked { border-color: var(--pen-blue); background: color-mix(in srgb, var(--pen-blue) 5%, var(--surface)); }
+  .item-row input[type="checkbox"] { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--pen-blue); flex: none; cursor: pointer; }
+  .item-main { flex: 1; }
+  .item-label { display: block; font-weight: 700; font-size: 16px; color: var(--ink); cursor: pointer; }
+  .item-input {
+    margin-top: 8px; width: 100%; border: 1px solid var(--rule-line); border-radius: 6px;
+    padding: 8px 10px; font-family: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+  }
+  .item-input[hidden] { display: none; }
+  .item-input:focus-visible { outline: 2px solid var(--pen-blue); outline-offset: 1px; }
+
+  .add-row { display: flex; gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
+  .add-input {
+    flex: 1; min-width: 200px; border: 1px solid var(--rule-line); border-radius: 6px;
+    padding: 8px 12px; font-family: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+  }
+  .add-btn { padding: 8px 16px; }
+  .custom-list { list-style: none; padding: 0; margin: 0 0 12px; }
+  .custom-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--paper); border: 1px solid var(--rule-line); border-radius: 6px;
+    padding: 8px 12px; margin-bottom: 6px; font-size: 15px; color: var(--ink);
+  }
+  .remove-btn { background: none; border: none; color: var(--alert); font-size: 14px; cursor: pointer; padding: 2px 6px; font-weight: 700; }
+
+  .complete-banner {
+    background: var(--sticky); border-left: 4px solid var(--done); border-radius: 8px;
+    padding: 24px; font-size: 18px; line-height: 1.8; color: var(--ink);
+  }
+  .complete-banner .big { font-size: 22px; font-weight: 700; display: block; margin-bottom: 8px; }
+
+  footer.page { margin-top: 40px; color: var(--muted); font-size: 16px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="page">
+    <span class="kicker">🛠️ 2026 바이브코딩 · 나만의 앱 제작 실습 도구</span>
+    <h1>바이브 코딩 공방</h1>
+    <p class="sub">퀴즈를 풀고, 프롬프트를 순서대로 복사해서 AI 채팅창에 붙여넣으며 나만의 색깔이 담긴 MBTI 진로 추천 서비스와 인포그래픽을 완성해보세요.</p>
+  </header>
+
+  <nav class="steps" id="steps" aria-label="진행 단계"></nav>
+
+  <section class="panel" id="panel-quiz">
+    <h2>HTML · CSS · JS 구조 퀴즈</h2>
+    <p class="hint">앱을 만들기 전에, 웹앱을 이루는 세 가지 언어의 역할을 먼저 확인해볼까요?</p>
+    <span class="quiz-progress" id="quiz-progress">0/5 완료</span>
+    <div id="quiz-holder"></div>
+    <div class="quiz-done-banner" id="quiz-done-banner" hidden>🎉 구조 퀴즈 완료! 이제 1차시로 넘어가볼까요?</div>
+  </section>
+
+  <section class="panel" id="panel-mbti" hidden>
+    <h2>1차시 · MBTI 테스트 앱 만들기</h2>
+    <p class="hint">LEVEL 1은 선생님과 똑같이 따라 만들고, LEVEL 2부터는 나만의 스타일을 자유롭게 더해보세요.</p>
+    <div id="mbti-stage-holder"></div>
+  </section>
+
+  <section class="panel" id="panel-career" hidden>
+    <h2>2차시 · AI 진로 추천 서비스로 발전시키기</h2>
+    <p class="hint">MBTI 테스트 앱을 누구나 쓸 수 있는 AI 진로 추천 서비스로 업그레이드해봅시다. LEVEL이 올라갈수록 자유도가 늘어나요.</p>
+    <div id="career-stage-holder"></div>
+  </section>
+
+  <section class="panel" id="panel-canva" hidden>
+    <h2>결과로 인포그래픽 만들기 (Canva)</h2>
+    <p class="hint">완성한 앱을 직접 실행해서 나온 나만의 결과를 빈칸에 채우면 프롬프트가 자동으로 완성돼요. Canva를 열고 AI 채팅창에 붙여넣어 보세요.</p>
+    <div id="canva-stage-holder"></div>
+  </section>
+
+  <section class="panel" id="panel-complete" hidden>
+    <div class="complete-banner">
+      <span class="big">🎉 나만의 AI 진로 추천 서비스와 인포그래픽이 완성되었어요!</span>
+      완성된 코드를 메모장에 붙여넣어 .html로 저장하고, 더블클릭해서 브라우저로 열어 확인해보세요.<br>
+      친구들과 화면을 공유하며 서로 다른 결과를 비교해보는 것도 좋아요.
+    </div>
+  </section>
+
+  <footer class="page">2026 바이브코딩 · 실습 보조 도구</footer>
+</div>
+
+<script>
+(function () {
+  const QUIZ = [
+    { label: 'HTML 약자', question: 'HTML은 무엇의 약자일까요?',
+      options: ['Hyper Text Markup Language', 'High Technical Modern Language', 'Home Tool Markup Loader'], correct: 0 },
+    { label: 'HTML 역할', question: '다음 중 HTML의 역할로 가장 알맞은 설명은 무엇일까요?',
+      options: ['웹페이지의 기본적인 구조와 뼈대를 설계하는 마크업 언어', '웹페이지를 예쁘게 꾸며주는 디자인 언어', '웹페이지를 움직이게 만드는 프로그래밍 언어'], correct: 0 },
+    { label: 'CSS 역할', question: '집을 짓는 것에 비유하면, CSS는 무엇에 해당할까요?',
+      options: ['벽지 색깔, 지붕 크기 등 인테리어를 꾸미는 것', '집의 뼈대(구조)를 세우는 것', '문이 열리고 벨이 울리게 만드는 것'], correct: 0 },
+    { label: 'JavaScript 역할', question: '집을 짓는 것에 비유하면, JavaScript는 무엇에 해당할까요?',
+      options: ['문이 열리고 벨이 울리는 것처럼 움직이게 만드는 기능', '집의 뼈대(구조)를 세우는 것', '벽지 색깔이나 가구를 고르는 것'], correct: 0 },
+    { label: '세 언어의 관계', question: 'HTML, CSS, JavaScript의 역할이 바르게 짝지어진 것은 무엇일까요?',
+      options: ['HTML-구조, CSS-디자인, JavaScript-동작(기능)', 'HTML-디자인, CSS-구조, JavaScript-동작(기능)', 'HTML-동작(기능), CSS-구조, JavaScript-디자인'], correct: 0 }
+  ];
+
+  // LEVEL 2에서 고를 수 있는 디자인 항목 (제목·배경색·버튼·글씨·캐릭터·질문)
+  const DESIGN_ITEMS = [
+    { key: 'title', label: '제목', placeholder: '예: 제목을 나만의 문구로 바꿔줘' },
+    { key: 'bgcolor', label: '배경색', placeholder: '예: 배경을 파스텔 하늘색으로 바꿔줘' },
+    { key: 'button', label: '버튼', placeholder: '예: 버튼을 더 크고 둥글게 바꿔줘' },
+    { key: 'font', label: '글씨', placeholder: '예: 글씨체를 손글씨 느낌으로 바꿔줘' },
+    { key: 'character', label: '캐릭터', placeholder: '예: 귀여운 동물 캐릭터를 등장시켜줘' },
+    { key: 'question', label: '질문', placeholder: '예: 질문 말투를 더 재미있게 바꿔줘' }
+  ];
+  function makeDesignLevel(title) {
+    return {
+      type: 'design',
+      title,
+      instruction: '3개 이상 골라서, 어떻게 바꾸고 싶은지 직접 적어보세요. 체크하면 바로 미리보기가 만들어져요. (같은 대화창에 이어서 붙여넣으세요)',
+      min: 3,
+      items: DESIGN_ITEMS.map(d => Object.assign({}, d, { checked: false, text: '' }))
+    };
+  }
+
+  // LEVEL 3에서 고를 수 있는 기능 항목
+  const FEATURE_ITEMS = [
+    { key: 'retry', label: '다시하기 버튼', text: '처음부터 다시 할 수 있는 다시하기 버튼을 추가해줘' },
+    { key: 'save', label: '결과 저장', text: '내 결과를 저장하거나 다운로드할 수 있는 기능을 추가해줘' },
+    { key: 'top3', label: '추천 직업 3개', text: '추천 직업을 1개가 아니라 3개까지 보여줘' },
+    { key: 'major', label: '관련 학과', text: '추천 직업과 관련된 학과 정보를 함께 보여줘' },
+    { key: 'jobdesc', label: '직업 설명', text: '추천 직업에 대한 간단한 설명을 함께 보여줘' },
+    { key: 'icon', label: '직업 아이콘', text: '추천 직업을 나타내는 아이콘이나 이모지를 함께 보여줘' },
+    { key: 'outlook', label: '미래 전망', text: '추천 직업의 미래 전망을 2줄 정도로 보여줘' }
+  ];
+  function makeFeatureLevel(title) {
+    return {
+      type: 'feature',
+      title,
+      instruction: '1개 이상 골라서 새로운 기능을 요청해보세요. 목록에 없으면 직접 추가해도 좋아요. (같은 대화창에 이어서 붙여넣으세요)',
+      min: 1,
+      items: FEATURE_ITEMS.map(f => Object.assign({}, f, { checked: false })),
+      custom: []
+    };
+  }
+
+  const MBTI_STAGES = [
+    {
+      type: 'static',
+      title: 'LEVEL 1 · 따라하기',
+      instruction: '선생님 프롬프트를 그대로 복사해서 AI 채팅창(Claude, ChatGPT 등)에 붙여넣어 기본 MBTI 테스트 앱을 만들어보세요.',
+      prompt: `너는 최고의 심리학자야. MBTI의 4가지 지표를 빠르게 알 수 있는 15문항의 질문을 바이브 코딩으로 만들어줘.`
+    },
+    makeDesignLevel('LEVEL 2 · 바꿔보기')
+  ];
+
+  // 2차시 LEVEL 1: 학생 한 명에게 고정된 값이 아니라, 누구나 자신의 정보를 입력해서 쓸 수 있는 '일반 앱'을 만드는 프롬프트
+  const CAREER_STAGES = [
+    {
+      type: 'static',
+      title: 'LEVEL 1 · 따라하기',
+      instruction: '선생님 프롬프트를 그대로 복사해서, 같은 대화창에 이어서 붙여넣으세요. (새 대화창 X)',
+      prompt: `당신은 진로 상담 전문가입니다. 다음 조건으로 AI 진로 추천 서비스 웹앱을 만들어줘.
+
+[시작화면]
+제목: AI 진로 추천 서비스
+부제: MBTI와 나의 관심사를 바탕으로 나에게 맞는 미래 직업을 찾아보세요!
+
+[화면 구성]
+1. MBTI 입력
+2. 좋아하는 과목 선택 (1~3순위)
+3. 관심분야 선택 (1~3순위)
+4. AI 추천 결과 화면
+
+사용자가 자신의 MBTI, 좋아하는 과목, 관심분야를 직접 입력하면 그에 맞는 추천 결과가 나오도록 만들어줘. 특정 학생 한 명이 아니라, 누구나 자신의 정보를 입력해서 쓸 수 있는 앱으로 만들어줘.`
+    },
+    makeDesignLevel('LEVEL 2 · 바꿔보기'),
+    makeFeatureLevel('LEVEL 3 · 기능 추가')
+  ];
+
+  const CANVA_FORM = {
+    values: {},
+    copied: false,
+    fields: [
+      { key: 'career', label: '추천받은 직업군 결과', placeholder: '예: 드론 운용 전문가' },
+      { key: 'outlook', label: '미래 전망 결과', placeholder: '예: 드론 산업은 물류·농업·촬영 등에서 활용도가 계속 높아질 전망입니다.' }
+    ],
+    template: (v) => `내가 바이브 코딩으로 만든 AI 진로 추천 서비스에서 아래와 같은 결과가 나왔어.
+
+추천 직업군: ${v.career}
+미래 전망: ${v.outlook}
+
+이 내용을 한눈에 보기 쉽게 정리한 인포그래픽으로 만들어줘.`
+  };
+
+  const state = {
+    quizCorrectCount: 0, quizTotal: QUIZ.length,
+    mbtiStage: 0, mbtiDone: MBTI_STAGES.map(() => false), mbtiAllDone: false,
+    careerStage: 0, careerDone: CAREER_STAGES.map(() => false), careerAllDone: false,
+    canvaDone: false
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  async function copyToClipboard(text) {
+    try { await navigator.clipboard.writeText(text); return; } catch (e) { /* fall through */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e2) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+  function isFormValid(formLike) {
+    return formLike.fields.every(f => (formLike.values[f.key] || '').trim().length > 0);
+  }
+  function buildFieldSection(formLike, onChange) {
+    const wrap = document.createDocumentFragment();
+    const grid = el('div', 'field-grid');
+    const preview = el('pre', 'prompt-text');
+    formLike.fields.forEach(f => {
+      const row = el('div', 'field-row');
+      row.appendChild(el('label', null, f.label));
+      const input = el('input');
+      input.type = 'text';
+      input.autocomplete = 'off';
+      input.setAttribute('autocomplete', 'off');
+      input.placeholder = f.placeholder || '';
+      input.value = formLike.values[f.key] || '';
+      input.addEventListener('input', (e) => {
+        formLike.values[f.key] = e.target.value;
+        preview.textContent = formLike.template(formLike.values);
+        if (onChange) onChange();
+      });
+      row.appendChild(input);
+      grid.appendChild(row);
+    });
+    wrap.appendChild(grid);
+    wrap.appendChild(el('p', 'form-note', '💡 예시는 참고용이에요. 빈칸에는 나의 진짜 결과를 적어주세요.'));
+    wrap.appendChild(el('p', 'preview-label', '📋 완성된 프롬프트 미리보기'));
+    preview.textContent = formLike.template(formLike.values);
+    wrap.appendChild(preview);
+    return { wrap, preview };
+  }
+
+  // ---- LEVEL 2: 디자인 바꾸기 (체크 + 자유 서술) ----
+  function isDesignValid(stage) {
+    return stage.items.filter(it => it.checked && it.text.trim()).length >= stage.min;
+  }
+  function buildDesignPrompt(stage) {
+    const picked = stage.items.filter(it => it.checked && it.text.trim());
+    const lines = ['이전 구조에서 다음 항목을 내가 원하는 대로 바꿔줘.', ''];
+    picked.forEach(it => lines.push(`- ${it.label}: ${it.text.trim()}`));
+    return lines.join('\n');
+  }
+  function buildDesignSection(stage, onChange) {
+    const wrap = document.createDocumentFragment();
+    const progress = el('p', 'level-progress');
+    const list = el('div');
+    const preview = el('pre', 'prompt-text');
+    function updateProgress() {
+      const n = stage.items.filter(it => it.checked && it.text.trim()).length;
+      progress.textContent = `${n} / ${stage.min}개 이상 선택됨`;
+      progress.classList.toggle('ready', n >= stage.min);
+    }
+    stage.items.forEach(it => {
+      const row = el('div', 'item-row' + (it.checked ? ' checked' : ''));
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.checked;
+      const main = el('div', 'item-main');
+      const label = el('label', 'item-label', it.label);
+      const input = el('input', 'item-input');
+      input.type = 'text'; input.autocomplete = 'off'; input.placeholder = it.placeholder; input.value = it.text;
+      input.hidden = !it.checked;
+      cb.addEventListener('change', () => {
+        it.checked = cb.checked;
+        row.classList.toggle('checked', it.checked);
+        input.hidden = !it.checked;
+        if (it.checked) input.focus();
+        updateProgress();
+        preview.textContent = buildDesignPrompt(stage);
+        onChange();
+      });
+      input.addEventListener('input', (e) => {
+        it.text = e.target.value;
+        preview.textContent = buildDesignPrompt(stage);
+        onChange();
+      });
+      label.addEventListener('click', () => cb.click());
+      main.appendChild(label);
+      main.appendChild(input);
+      row.appendChild(cb);
+      row.appendChild(main);
+      list.appendChild(row);
+    });
+    wrap.appendChild(progress);
+    wrap.appendChild(list);
+    wrap.appendChild(el('p', 'preview-label', '📋 완성된 프롬프트 미리보기'));
+    preview.textContent = buildDesignPrompt(stage);
+    wrap.appendChild(preview);
+    updateProgress();
+    return { wrap };
+  }
+
+  // ---- LEVEL 3: 기능 추가 (체크리스트 + 직접 추가) ----
+  function isFeatureValid(stage) {
+    return stage.items.filter(it => it.checked).length + stage.custom.length >= stage.min;
+  }
+  function buildFeaturePrompt(stage) {
+    const picked = stage.items.filter(it => it.checked).map(it => it.text).concat(stage.custom);
+    const lines = ['이전 구조에서 다음 기능을 추가해줘.', ''];
+    picked.forEach(t => lines.push(`- ${t}`));
+    return lines.join('\n');
+  }
+  function buildFeatureSection(stage, onChange) {
+    const wrap = document.createDocumentFragment();
+    const progress = el('p', 'level-progress');
+    const list = el('div');
+    const preview = el('pre', 'prompt-text');
+    function updateProgress() {
+      const n = stage.items.filter(it => it.checked).length + stage.custom.length;
+      progress.textContent = `${n} / ${stage.min}개 이상 선택됨`;
+      progress.classList.toggle('ready', n >= stage.min);
+    }
+    stage.items.forEach(it => {
+      const row = el('div', 'item-row' + (it.checked ? ' checked' : ''));
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = it.checked;
+      const main = el('div', 'item-main');
+      const label = el('label', 'item-label', it.label);
+      cb.addEventListener('change', () => {
+        it.checked = cb.checked;
+        row.classList.toggle('checked', it.checked);
+        updateProgress();
+        preview.textContent = buildFeaturePrompt(stage);
+        onChange();
+      });
+      label.addEventListener('click', () => cb.click());
+      main.appendChild(label);
+      row.appendChild(cb);
+      row.appendChild(main);
+      list.appendChild(row);
+    });
+    wrap.appendChild(progress);
+    wrap.appendChild(list);
+
+    const addRow = el('div', 'add-row');
+    const addInput = el('input', 'add-input');
+    addInput.type = 'text'; addInput.autocomplete = 'off'; addInput.placeholder = '예: 최고 궁합 학과 랭킹도 보여줘';
+    const addBtn = el('button', 'copy-btn secondary-btn add-btn', '+ 추가');
+    addBtn.type = 'button';
+    const customList = el('ul', 'custom-list');
+    function renderCustomList() {
+      customList.innerHTML = '';
+      stage.custom.forEach((t, idx) => {
+        const li = el('li', 'custom-item');
+        li.appendChild(document.createTextNode(t));
+        const rm = el('button', 'remove-btn', '✕');
+        rm.type = 'button';
+        rm.addEventListener('click', () => {
+          stage.custom.splice(idx, 1);
+          renderCustomList();
+          updateProgress();
+          preview.textContent = buildFeaturePrompt(stage);
+          onChange();
+        });
+        li.appendChild(rm);
+        customList.appendChild(li);
+      });
+    }
+    function commitAdd() {
+      const v = addInput.value.trim();
+      if (!v) return;
+      stage.custom.push(v);
+      addInput.value = '';
+      renderCustomList();
+      updateProgress();
+      preview.textContent = buildFeaturePrompt(stage);
+      onChange();
+    }
+    addBtn.addEventListener('click', commitAdd);
+    addInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commitAdd(); } });
+    addRow.appendChild(addInput);
+    addRow.appendChild(addBtn);
+    wrap.appendChild(addRow);
+    renderCustomList();
+    wrap.appendChild(customList);
+
+    wrap.appendChild(el('p', 'preview-label', '📋 완성된 프롬프트 미리보기'));
+    preview.textContent = buildFeaturePrompt(stage);
+    wrap.appendChild(preview);
+    updateProgress();
+    return { wrap };
+  }
+
+  // ---- steps rail ----
+  const STEP_DEFS = ['구조 퀴즈', '1차시: MBTI 테스트 앱', '2차시: 진로 추천 서비스', '인포그래픽 만들기', '완성'];
+  function currentStepIndex() {
+    if (state.quizCorrectCount < state.quizTotal) return 0;
+    if (!state.mbtiAllDone) return 1;
+    if (!state.careerAllDone) return 2;
+    if (!state.canvaDone) return 3;
+    return 4;
+  }
+  function renderSteps() {
+    const rail = $('#steps'); rail.innerHTML = '';
+    const currentIndex = currentStepIndex();
+    STEP_DEFS.forEach((label, i) => {
+      const s = el('span', 'step');
+      if (i < currentIndex) s.classList.add('done');
+      else if (i === currentIndex) s.classList.add('active');
+      const num = el('span', 'num', i < currentIndex ? '✓' : String(i + 1));
+      s.appendChild(num);
+      s.appendChild(document.createTextNode(label));
+      rail.appendChild(s);
+    });
+  }
+
+  // ---- quiz ----
+  function buildQuiz() {
+    $('#quiz-progress').textContent = `${state.quizCorrectCount}/${state.quizTotal} 완료`;
+    const holder = $('#quiz-holder'); holder.innerHTML = '';
+    QUIZ.forEach(q => {
+      const card = el('div', 'quiz-card');
+      card.appendChild(el('span', 'quiz-tag', q.label));
+      card.appendChild(el('p', 'quiz-question', q.question));
+      const optWrap = el('div', 'quiz-options');
+      const order = shuffle(q.options.map((_, i) => i));
+      let wrongCount = 0;
+      order.forEach((optIdx) => {
+        const btn = el('button', 'quiz-opt', q.options[optIdx]);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+          if (card.classList.contains('correct')) return;
+          if (optIdx === q.correct) {
+            btn.classList.add('is-correct');
+            card.classList.add('correct');
+            [...optWrap.children].forEach(b => { if (b !== btn) b.disabled = true; });
+            state.quizCorrectCount++;
+            $('#quiz-progress').textContent = `${state.quizCorrectCount}/${state.quizTotal} 완료`;
+            if (state.quizCorrectCount === state.quizTotal) {
+              $('#quiz-done-banner').hidden = false;
+              syncVisibility();
+              $('#panel-mbti').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            renderSteps();
+          } else {
+            wrongCount++;
+            btn.classList.add('is-wrong');
+            setTimeout(() => btn.classList.remove('is-wrong'), 500);
+            if (wrongCount >= 2) {
+              const correctBtn = optWrap.children[order.indexOf(q.correct)];
+              correctBtn.classList.add('hint');
+            }
+          }
+        });
+        optWrap.appendChild(btn);
+      });
+      card.appendChild(optWrap);
+      holder.appendChild(card);
+    });
+  }
+
+  // ---- generic stage renderer: static 프롬프트 / LEVEL2(design) / LEVEL3(feature) ----
+  // 탭(복사 버튼) 한 번으로 복사 + 다음 단계 자동 진행까지 처리한다.
+  function renderStages(stages, stateKeyPrefix, holderSel, onAllDone) {
+    const stageIndex = state[stateKeyPrefix + 'Stage'];
+    const done = state[stateKeyPrefix + 'Done'];
+    const holder = $(holderSel); holder.innerHTML = '';
+    for (let i = 0; i <= stageIndex && i < stages.length; i++) {
+      const st = stages[i];
+      const card = el('div', 'prompt-stage');
+      const titleRow = el('div', 'stage-title', st.title);
+      if (done[i]) titleRow.appendChild(el('span', 'stage-done-tag', '✅ 복사 완료'));
+      card.appendChild(titleRow);
+      card.appendChild(el('p', 'stage-instruction', st.instruction));
+
+      const copyBtn = el('button', 'copy-btn', done[i] ? '📋 다시 복사하기' : '📋 프롬프트 복사하기');
+      copyBtn.type = 'button';
+
+      let getText, isValid;
+      if (st.type === 'static') {
+        const pre = el('pre', 'prompt-text'); pre.textContent = st.prompt;
+        card.appendChild(pre);
+        getText = () => st.prompt;
+        isValid = () => true;
+      } else if (st.type === 'design') {
+        const { wrap } = buildDesignSection(st, () => { copyBtn.disabled = !isDesignValid(st); });
+        card.appendChild(wrap);
+        getText = () => buildDesignPrompt(st);
+        isValid = () => isDesignValid(st);
+      } else {
+        const { wrap } = buildFeatureSection(st, () => { copyBtn.disabled = !isFeatureValid(st); });
+        card.appendChild(wrap);
+        getText = () => buildFeaturePrompt(st);
+        isValid = () => isFeatureValid(st);
+      }
+      copyBtn.disabled = !isValid();
+
+      copyBtn.addEventListener('click', async () => {
+        if (!isValid()) return;
+        await copyToClipboard(getText());
+        done[i] = true;
+        copyBtn.textContent = '✅ 복사 완료!';
+        if (i === stageIndex) {
+          copyBtn.disabled = true;
+          setTimeout(() => {
+            if (i < stages.length - 1) {
+              state[stateKeyPrefix + 'Stage']++;
+              renderStages(stages, stateKeyPrefix, holderSel, onAllDone);
+              renderSteps();
+              holder.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else {
+              state[stateKeyPrefix + 'AllDone'] = true;
+              renderSteps();
+              onAllDone();
+            }
+          }, 700);
+        } else {
+          setTimeout(() => { copyBtn.textContent = '📋 다시 복사하기'; copyBtn.disabled = false; }, 1200);
+        }
+      });
+
+      const actions = el('div', 'stage-actions');
+      actions.appendChild(copyBtn);
+      card.appendChild(actions);
+      holder.appendChild(card);
+    }
+  }
+
+  function renderMbtiStages() {
+    renderStages(MBTI_STAGES, 'mbti', '#mbti-stage-holder', () => {
+      syncVisibility();
+      $('#panel-career').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+  function renderCareerStages() {
+    renderStages(CAREER_STAGES, 'career', '#career-stage-holder', () => {
+      syncVisibility();
+      $('#panel-canva').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
+  // ---- canva stage (standalone form, 복사 탭 = 자동 완료 처리) ----
+  function renderCanvaStage() {
+    const holder = $('#canva-stage-holder'); holder.innerHTML = '';
+    const card = el('div', 'prompt-stage');
+    const titleRow = el('div', 'stage-title', '결과 인포그래픽 프롬프트 만들기');
+    if (CANVA_FORM.copied) titleRow.appendChild(el('span', 'stage-done-tag', '✅ 복사 완료'));
+    card.appendChild(titleRow);
+    card.appendChild(el('p', 'stage-instruction', '완성한 앱을 직접 실행해서 나온 나만의 결과를 빈칸에 적으면 프롬프트가 자동으로 완성돼요.'));
+
+    const copyBtn = el('button', 'copy-btn', CANVA_FORM.copied ? '📋 다시 복사하기' : '📋 프롬프트 복사하기');
+    copyBtn.type = 'button';
+    copyBtn.disabled = !isFormValid(CANVA_FORM);
+    const { wrap } = buildFieldSection(CANVA_FORM, () => { copyBtn.disabled = !isFormValid(CANVA_FORM); });
+    card.appendChild(wrap);
+
+    copyBtn.addEventListener('click', async () => {
+      if (!isFormValid(CANVA_FORM)) return;
+      await copyToClipboard(CANVA_FORM.template(CANVA_FORM.values));
+      CANVA_FORM.copied = true;
+      copyBtn.textContent = '✅ 복사 완료!';
+      copyBtn.disabled = true;
+      setTimeout(() => {
+        state.canvaDone = true;
+        renderSteps();
+        syncVisibility();
+        $('#panel-complete').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 700);
+    });
+
+    const actions = el('div', 'stage-actions');
+    actions.appendChild(copyBtn);
+    card.appendChild(actions);
+    holder.appendChild(card);
+  }
+
+  // ---- panel visibility gate ----
+  function syncVisibility() {
+    const mbtiUnlocked = state.quizCorrectCount >= state.quizTotal;
+    $('#panel-mbti').hidden = !mbtiUnlocked;
+    if (mbtiUnlocked) renderMbtiStages();
+
+    const careerUnlocked = mbtiUnlocked && state.mbtiAllDone;
+    $('#panel-career').hidden = !careerUnlocked;
+    if (careerUnlocked) renderCareerStages();
+
+    const canvaUnlocked = careerUnlocked && state.careerAllDone;
+    $('#panel-canva').hidden = !canvaUnlocked;
+    if (canvaUnlocked) renderCanvaStage();
+
+    $('#panel-complete').hidden = !state.canvaDone;
+  }
+
+  buildQuiz();
+  renderSteps();
+  syncVisibility();
+})();
+</script>
+</body>
+</html>
